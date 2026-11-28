@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Tontine app rules
+- Data access uses the browser Supabase client under owner-scoped RLS (owner_id = auth.uid()); why: single treasurer per tontine.
+- Public tracking page /suivi/$token reads only via the get_public_tontine security-definer RPC, which never returns phone numbers; why: share links are public.
+- "Live" tracking polls every 5s with react-query refetchInterval; why: simpler than realtime for a low-traffic page.
+- Member notifications are sms:/wa.me links built in src/lib/messages.ts; why: user chose free one-tap sending over a paid SMS provider.
