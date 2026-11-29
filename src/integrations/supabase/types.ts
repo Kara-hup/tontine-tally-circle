@@ -14,6 +14,45 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_entries: {
+        Row: {
+          action: string
+          actor_id: string | null
+          after_data: Json | null
+          before_data: Json | null
+          created_at: string
+          entity: string
+          entity_id: string
+          id: string
+          owner_id: string
+          tontine_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity: string
+          entity_id: string
+          id?: string
+          owner_id: string
+          tontine_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          after_data?: Json | null
+          before_data?: Json | null
+          created_at?: string
+          entity?: string
+          entity_id?: string
+          id?: string
+          owner_id?: string
+          tontine_id?: string
+        }
+        Relationships: []
+      }
       contributions: {
         Row: {
           amount: number
@@ -23,6 +62,8 @@ export type Database = {
           note: string
           owner_id: string
           paid_at: string
+          payment_method: string
+          reference: string
           tontine_id: string
         }
         Insert: {
@@ -33,6 +74,8 @@ export type Database = {
           note?: string
           owner_id?: string
           paid_at?: string
+          payment_method?: string
+          reference?: string
           tontine_id: string
         }
         Update: {
@@ -43,6 +86,8 @@ export type Database = {
           note?: string
           owner_id?: string
           paid_at?: string
+          payment_method?: string
+          reference?: string
           tontine_id?: string
         }
         Relationships: [
@@ -97,38 +142,195 @@ export type Database = {
           },
         ]
       }
-      tontines: {
+      officer_invitations: {
+        Row: {
+          created_at: string
+          display_name: string
+          expires_at: string
+          id: string
+          owner_id: string
+          role: string
+          token: string
+          tontine_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          role: string
+          token?: string
+          tontine_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          role?: string
+          token?: string
+          tontine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "officer_invitations_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payouts: {
         Row: {
           amount: number
           created_at: string
-          currency: string
-          frequency: string
           id: string
-          name: string
+          member_id: string
           owner_id: string
-          share_token: string
+          paid_at: string | null
+          payment_method: string
+          reference: string
+          scheduled_date: string
+          status: string
+          tontine_id: string
         }
         Insert: {
-          amount?: number
+          amount: number
           created_at?: string
-          currency?: string
-          frequency?: string
           id?: string
-          name: string
+          member_id: string
           owner_id?: string
-          share_token?: string
+          paid_at?: string | null
+          payment_method?: string
+          reference?: string
+          scheduled_date: string
+          status?: string
+          tontine_id: string
         }
         Update: {
           amount?: number
           created_at?: string
+          id?: string
+          member_id?: string
+          owner_id?: string
+          paid_at?: string | null
+          payment_method?: string
+          reference?: string
+          scheduled_date?: string
+          status?: string
+          tontine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payouts_member_id_fkey"
+            columns: ["member_id"]
+            isOneToOne: false
+            referencedRelation: "members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payouts_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      tontines: {
+        Row: {
+          amount: number
+          auditor: string
+          closing_date: string | null
+          created_at: string
+          currency: string
+          deputy_auditor: string
+          deputy_responsible: string
+          deputy_treasurer: string
+          frequency: string
+          id: string
+          name: string
+          owner_id: string
+          responsible: string
+          share_token: string
+          treasurer: string
+        }
+        Insert: {
+          amount?: number
+          auditor?: string
+          closing_date?: string | null
+          created_at?: string
           currency?: string
+          deputy_auditor?: string
+          deputy_responsible?: string
+          deputy_treasurer?: string
+          frequency?: string
+          id?: string
+          name: string
+          owner_id?: string
+          responsible?: string
+          share_token?: string
+          treasurer?: string
+        }
+        Update: {
+          amount?: number
+          auditor?: string
+          closing_date?: string | null
+          created_at?: string
+          currency?: string
+          deputy_auditor?: string
+          deputy_responsible?: string
+          deputy_treasurer?: string
           frequency?: string
           id?: string
           name?: string
           owner_id?: string
+          responsible?: string
           share_token?: string
+          treasurer?: string
         }
         Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          display_name: string
+          id: string
+          owner_id: string
+          role: string
+          tontine_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          owner_id: string
+          role: string
+          tontine_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          display_name?: string
+          id?: string
+          owner_id?: string
+          role?: string
+          tontine_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -136,6 +338,11 @@ export type Database = {
     }
     Functions: {
       get_public_tontine: { Args: { _token: string }; Returns: Json }
+      has_tontine_access: {
+        Args: { _tontine_id: string; _write?: boolean }
+        Returns: boolean
+      }
+      redeem_officer_invitation: { Args: { _token: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

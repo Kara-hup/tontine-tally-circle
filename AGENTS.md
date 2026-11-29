@@ -30,7 +30,11 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Tontine app rules
-- Data access uses the browser Supabase client under owner-scoped RLS (owner_id = auth.uid()); why: single treasurer per tontine.
+- Data access uses the browser Supabase client with tontine-scoped RLS: owners administer invitations, finance officers record members and money, auditors read only; why: each officer uses their own account without receiving another tontine's data.
 - Public tracking page /suivi/$token reads only via the get_public_tontine security-definer RPC, which never returns phone numbers; why: share links are public.
 - "Live" tracking polls every 5s with react-query refetchInterval; why: simpler than realtime for a low-traffic page.
 - Member notifications are sms:/wa.me links built in src/lib/messages.ts; why: user chose free one-tap sending over a paid SMS provider.
+- Governance names are descriptive tontine fields, not authentication roles; why: assigning a name must never grant access.
+- Planned and paid disbursements live in payouts; only paid rows reduce the balance, with database locking and ownership validation to prevent overspending.
+- Audit entries are append-only database-trigger snapshots of tontines, members, contributions and payouts; why: financial edits and deletions must remain traceable. Public tracking excludes audit snapshots and phone numbers.
+- Tontine roles are stored separately in user_roles and granted only by authenticated redemption of owner-created, single-use invitation tokens; why: descriptive officer names and client state cannot grant privileges.

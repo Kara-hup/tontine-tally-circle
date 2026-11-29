@@ -8,6 +8,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 export const Route = createFileRoute("/auth")({
+  validateSearch: (search: Record<string, unknown>): { next?: string } => {
+    const next = search["next"];
+    return typeof next === "string" && /^\/invitation\/[0-9a-f-]{36}$/i.test(next) ? { next } : {};
+  },
   head: () => ({
     meta: [
       { title: "Connexion — Cotiz" },
@@ -23,6 +27,13 @@ export const Route = createFileRoute("/auth")({
 
 function AuthPage() {
   const navigate = useNavigate();
+  const { next } = Route.useSearch();
+  function finishSignIn() {
+    const destination = next || sessionStorage.getItem("cotiz-invitation");
+    sessionStorage.removeItem("cotiz-invitation");
+    if (destination && /^\/invitation\/[0-9a-f-]{36}$/i.test(destination)) window.location.assign(destination);
+    else navigate({ to: "/" });
+  }
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,7 +46,7 @@ function AuthPage() {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       setBusy(false);
       if (error) { toast.error("Email ou mot de passe incorrect"); return; }
-      navigate({ to: "/" });
+      finishSignIn();
     } else {
       const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } });
       setBusy(false);
@@ -45,10 +56,11 @@ function AuthPage() {
   }
 
   async function google() {
+    if (next) sessionStorage.setItem("cotiz-invitation", next);
     const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
     if (r.error) { toast.error("Connexion Google impossible"); return; }
     if (r.redirected) return;
-    navigate({ to: "/" });
+    finishSignIn();
   }
 
   return (

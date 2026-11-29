@@ -8,6 +8,20 @@
       "when": 1795896626413,
       "tag": "0000_create_tontines",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795948637266,
+      "tag": "0001_tontine_finance_and_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795948706273,
+      "tag": "0002_tontine_officer_access",
+      "breakpoints": true
     }
   ]
 }

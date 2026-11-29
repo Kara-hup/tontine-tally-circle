@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as GestionIdRouteImport } from './routes/gestion.$id'
+import { Route as InvitationTokenRouteImport } from './routes/invitation.$token'
 import { Route as SuiviTokenRouteImport } from './routes/suivi.$token'
 import { Route as TontineIdRouteImport } from './routes/tontine.$id'
 
@@ -22,6 +24,16 @@ const IndexRoute = IndexRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GestionIdRoute = GestionIdRouteImport.update({
+  id: '/gestion/$id',
+  path: '/gestion/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InvitationTokenRoute = InvitationTokenRouteImport.update({
+  id: '/invitation/$token',
+  path: '/invitation/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SuiviTokenRoute = SuiviTokenRouteImport.update({
@@ -38,12 +50,16 @@ const TontineIdRoute = TontineIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/gestion/$id': typeof GestionIdRoute
+  '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
   '/tontine/$id': typeof TontineIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/gestion/$id': typeof GestionIdRoute
+  '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
   '/tontine/$id': typeof TontineIdRoute
 }
@@ -51,20 +67,43 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/gestion/$id': typeof GestionIdRoute
+  '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
   '/tontine/$id': typeof TontineIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/suivi/$token' | '/tontine/$id'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/gestion/$id'
+    | '/invitation/$token'
+    | '/suivi/$token'
+    | '/tontine/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/suivi/$token' | '/tontine/$id'
-  id: '__root__' | '/' | '/auth' | '/suivi/$token' | '/tontine/$id'
+  to:
+    | '/'
+    | '/auth'
+    | '/gestion/$id'
+    | '/invitation/$token'
+    | '/suivi/$token'
+    | '/tontine/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/auth'
+    | '/gestion/$id'
+    | '/invitation/$token'
+    | '/suivi/$token'
+    | '/tontine/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthRoute: typeof AuthRoute
+  GestionIdRoute: typeof GestionIdRoute
+  InvitationTokenRoute: typeof InvitationTokenRoute
   SuiviTokenRoute: typeof SuiviTokenRoute
   TontineIdRoute: typeof TontineIdRoute
 }
@@ -83,6 +122,20 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/gestion/$id': {
+      id: '/gestion/$id'
+      path: '/gestion/$id'
+      fullPath: '/gestion/$id'
+      preLoaderRoute: typeof GestionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invitation/$token': {
+      id: '/invitation/$token'
+      path: '/invitation/$token'
+      fullPath: '/invitation/$token'
+      preLoaderRoute: typeof InvitationTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/suivi/$token': {
@@ -105,6 +158,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthRoute: AuthRoute,
+  GestionIdRoute: GestionIdRoute,
+  InvitationTokenRoute: InvitationTokenRoute,
   SuiviTokenRoute: SuiviTokenRoute,
   TontineIdRoute: TontineIdRoute,
 }
