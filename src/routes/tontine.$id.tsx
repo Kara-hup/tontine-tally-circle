@@ -2,13 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, UserPlus, Share2, MessageSquare, Check, Trash2 } from "lucide-react";
+import { ArrowLeft, UserPlus, Share2, MessageSquare, Check, Trash2, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { contributionMessage, formatMoney, smsLink, whatsappLink } from "@/lib/messages";
+import { canManageFinance, financeTotals, paymentMethods } from "@/lib/finance";
 
 export const Route = createFileRoute("/tontine/$id")({
   head: () => ({
@@ -35,28 +36,34 @@ function TontinePage() {
   const [memberPhone, setMemberPhone] = useState("");
   const [memberId, setMemberId] = useState("");
   const [amount, setAmount] = useState("");
+  const [method, setMethod] = useState<string>(paymentMethods[0]);
+  const [reference, setReference] = useState("");
+  const [paidDate, setPaidDate] = useState("");
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["tontine", id],
     enabled: !!user,
     queryFn: async () => {
-      const [t, m, c] = await Promise.all([
+      const [t, m, c, p, r] = await Promise.all([
         supabase.from("tontines").select("*").eq("id", id).maybeSingle(),
         supabase.from("members").select("*").eq("tontine_id", id).order("name"),
-        supabase.from("contributions").select("id, amount, paid_at, member_id").eq("tontine_id", id).order("paid_at", { ascending: false }),
+        supabase.from("contributions").select("id, amount, paid_at, member_id, payment_method, reference").eq("tontine_id", id).order("paid_at", { ascending: false }),
+        supabase.from("payouts").select("amount,status").eq("tontine_id", id),
+        supabase.from("user_roles").select("user_id,role").eq("tontine_id", id),
       ]);
-      if (t.error || m.error || c.error) throw t.error ?? m.error ?? c.error;
-      return { tontine: t.data, members: m.data, contributions: c.data };
+      if (t.error || m.error || c.error || p.error || r.error) throw t.error ?? m.error ?? c.error ?? p.error ?? r.error;
+      return { tontine: t.data, members: m.data ?? [], contributions: c.data ?? [], payouts: p.data ?? [], roles: r.data ?? [] };
     },
   });
 
   const addMember = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("members").insert({ tontine_id: id, name: memberName.trim(), phone: memberPhone.trim() });
+      if (!data?.tontine) throw new Error("Tontine manquante");
+      const { error } = await supabase.from("members").insert({ tontine_id: id, owner_id: data.tontine.owner_id, name: memberName.trim(), phone: memberPhone.trim() });
       if (error) throw error;
     },
-    onSuccess: () => { setMemberName(""); setMemberPhone(""); qc.invalidateQueries({ queryKey: ["tontine", id] }); qc.invalidateQueries({ queryKey: ["tontines"] }); toast.success("Membre ajouté"); },
+    onSuccess: () => { setMemberName(""); setMemberPhone(""); qc.invalidateQueries({ queryKey: ["tontine", id] }); qc.invalidateQueries({ queryKey: ["tontines"] }); qc.invalidateQueries({ queryKey: ["gestion", id] }); qc.invalidateQueries({ queryKey: ["audit", id] }); toast.success("Membre ajouté"); },
     onError: () => toast.error("Impossible d'ajouter le membre"),
   });
 
@@ -66,12 +73,14 @@ function TontinePage() {
       if (error) throw error;
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["tontine", id] }); qc.invalidateQueries({ queryKey: ["tontines"] }); },
+    onError: () => toast.error("Suppression impossible : ce membre a peut-être des remises prévues ou payées"),
   });
 
   const record = useMutation({
     mutationFn: async () => {
       const value = Number(amount || data?.tontine?.amount || 0);
-      const { error } = await supabase.from("contributions").insert({ tontine_id: id, member_id: memberId, amount: value });
+      if (!data?.tontine || !Number.isFinite(value) || value <= 0) throw new Error("Montant invalide");
+      const { error } = await supabase.from("contributions").insert({ tontine_id: id, owner_id: data.tontine.owner_id, member_id: memberId, amount: value, payment_method: method, reference, ...(paidDate ? { paid_at: new Date(`${paidDate}T12:00:00`).toISOString() } : {}) });
       if (error) throw error;
       return value;
     },
@@ -79,11 +88,12 @@ function TontinePage() {
       const t = data?.tontine;
       const m = data?.members.find((x) => x.id === memberId);
       if (t && m) {
-        const total = (data?.contributions ?? []).reduce((s, c) => s + Number(c.amount), 0) + value;
+         const total = financeTotals(data?.contributions ?? [], data?.payouts ?? []).balance + value;
         setNotice({ text: contributionMessage({ tontine: t.name, member: m.name, amount: value, currency: t.currency, total, link: `${window.location.origin}/suivi/${t.share_token}` }) });
       }
-      setAmount(""); setMemberId("");
+      setAmount(""); setMemberId(""); setReference(""); setPaidDate("");
       qc.invalidateQueries({ queryKey: ["tontine", id] }); qc.invalidateQueries({ queryKey: ["tontines"] });
+      qc.invalidateQueries({ queryKey: ["gestion", id] }); qc.invalidateQueries({ queryKey: ["audit", id] });
       toast.success("Cotisation enregistrée");
     },
     onError: () => toast.error("Impossible d'enregistrer la cotisation"),
@@ -94,7 +104,9 @@ function TontinePage() {
   if (!data?.tontine) return <main className="mx-auto max-w-md p-6"><p>Tontine introuvable.</p><Link to="/" className="underline">Retour</Link></main>;
 
   const { tontine, members, contributions } = data;
-  const total = contributions.reduce((s, c) => s + Number(c.amount), 0);
+   const totals = financeTotals(contributions, data.payouts);
+   const total = totals.balance;
+   const writable = canManageFinance(tontine.owner_id === user.id, data.roles.filter((r) => r.user_id === user.id).map((r) => r.role));
   const nameOf = (mid: string) => members.find((m) => m.id === mid)?.name ?? "—";
   const shareUrl = typeof window !== "undefined" ? `${window.location.origin}/suivi/${tontine.share_token}` : "";
   const phones = members.map((m) => m.phone).filter(Boolean);
@@ -104,11 +116,14 @@ function TontinePage() {
       <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Mes tontines</Link>
       <h1 className="mt-3 font-display text-3xl font-semibold">{tontine.name}</h1>
       <p className="text-muted-foreground">{formatMoney(Number(tontine.amount), tontine.currency)} par membre · {tontine.frequency}</p>
+      {tontine.closing_date && <p className="mt-1 text-sm text-muted-foreground">Clôture : {new Date(`${tontine.closing_date}T12:00:00`).toLocaleDateString("fr-FR")}</p>}
+      <Button asChild variant="outline" className="mt-4 w-full"><Link to="/gestion/$id" params={{ id }}><ShieldCheck className="size-4" /> Remises, bureau et audit</Link></Button>
 
       <section className="mt-5 rounded-2xl bg-primary p-5 text-primary-foreground">
-        <p className="text-sm opacity-80">Caisse totale</p>
+        <p className="text-sm opacity-80">Solde disponible</p>
         <p className="font-display text-4xl font-semibold">{formatMoney(total, tontine.currency)}</p>
         <p className="mt-1 text-sm opacity-80">{contributions.length} cotisations · {members.length} membres</p>
+        <p className="mt-1 text-sm opacity-80">Collecté : {formatMoney(totals.collected, tontine.currency)} · Remis : {formatMoney(totals.distributed, tontine.currency)}</p>
         <Button variant="secondary" size="sm" className="mt-4" onClick={async () => {
           try { if (navigator.share) await navigator.share({ title: tontine.name, url: shareUrl }); else { await navigator.clipboard.writeText(shareUrl); toast.success("Lien de suivi copié"); } } catch { /* annulé */ }
         }}><Share2 /> Partager le suivi en direct</Button>
@@ -133,7 +148,7 @@ function TontinePage() {
         </section>
       )}
 
-      <section className="mt-6">
+      {writable ? <section className="mt-6">
         <h2 className="font-display text-xl font-semibold">Noter une cotisation</h2>
         {members.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Ajoutez d'abord des membres ci-dessous.</p> : (
           <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); if (memberId) record.mutate(); }}>
@@ -143,11 +158,14 @@ function TontinePage() {
                 {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </div>
-            <div className="space-y-1.5"><Label htmlFor="ca">Montant ({tontine.currency})</Label><Input id="ca" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(tontine.amount)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="ca">Montant ({tontine.currency})</Label><Input id="ca" type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={String(tontine.amount)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="contribution-method">Mode de versement</Label><select id="contribution-method" className="h-11 w-full rounded-md border bg-background px-3" value={method} onChange={(e) => setMethod(e.target.value)}>{paymentMethods.map((m) => <option key={m}>{m}</option>)}</select></div>
+            <div className="space-y-1.5"><Label htmlFor="contribution-date">Date du versement (aujourd’hui si vide)</Label><Input id="contribution-date" type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} /></div>
+            <div className="space-y-1.5"><Label htmlFor="contribution-reference">Référence / reçu (facultatif)</Label><Input id="contribution-reference" value={reference} onChange={(e) => setReference(e.target.value)} /></div>
             <Button size="lg" className="w-full" disabled={record.isPending}>Enregistrer la cotisation</Button>
           </form>
         )}
-      </section>
+      </section> : <p className="mt-6 text-sm text-muted-foreground">Accès commissaire aux comptes · consultation uniquement.</p>}
 
       <section className="mt-8">
         <h2 className="font-display text-xl font-semibold">Membres</h2>
@@ -158,16 +176,16 @@ function TontinePage() {
               <li key={m.id} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 px-4 py-3">
                 <div className="min-w-0"><p className="truncate font-medium">{m.name}</p><p className="text-xs text-muted-foreground">{m.phone || "Pas de numéro"}</p></div>
                 <span className="text-sm font-semibold text-primary">{formatMoney(mt, tontine.currency)}</span>
-                <Button variant="ghost" size="icon" aria-label={`Retirer ${m.name}`} onClick={() => { if (confirm(`Retirer ${m.name} et ses cotisations ?`)) removeMember.mutate(m.id); }}><Trash2 className="size-4" /></Button>
+                {writable && <Button variant="ghost" size="icon" aria-label={`Retirer ${m.name}`} onClick={() => { if (confirm(`Retirer ${m.name} et ses cotisations ?`)) removeMember.mutate(m.id); }}><Trash2 className="size-4" /></Button>}
               </li>
             );
           })}
         </ul>
-        <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); if (memberName.trim()) addMember.mutate(); }}>
+        {writable && <form className="mt-3 grid gap-2" onSubmit={(e) => { e.preventDefault(); if (memberName.trim()) addMember.mutate(); }}>
           <Input aria-label="Nom du membre" placeholder="Nom du membre" value={memberName} onChange={(e) => setMemberName(e.target.value)} />
           <Input aria-label="Téléphone" type="tel" placeholder="Téléphone (ex. +225 07 00 00 00)" value={memberPhone} onChange={(e) => setMemberPhone(e.target.value)} />
           <Button variant="outline" disabled={addMember.isPending}><UserPlus /> Ajouter le membre</Button>
-        </form>
+        </form>}
       </section>
 
       <section className="mt-8">
@@ -175,7 +193,7 @@ function TontinePage() {
         <ul className="mt-3 space-y-2">
           {contributions.map((c) => (
             <li key={c.id} className="flex items-center justify-between rounded-lg border bg-card px-4 py-2.5 text-sm">
-              <span className="min-w-0 truncate"><b>{nameOf(c.member_id)}</b> · {new Date(c.paid_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</span>
+              <span className="min-w-0"><span className="block truncate"><b>{nameOf(c.member_id)}</b> · {new Date(c.paid_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</span><span className="block break-words text-xs text-muted-foreground">{c.payment_method}{c.reference ? ` · Réf. ${c.reference}` : ""}</span></span>
               <span className="shrink-0 font-semibold">{formatMoney(Number(c.amount), tontine.currency)}</span>
             </li>
           ))}

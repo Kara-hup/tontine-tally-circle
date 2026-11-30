@@ -5,8 +5,10 @@ import { formatMoney } from "@/lib/messages";
 
 type PublicTontine = {
   name: string; amount: number; frequency: string; currency: string;
+  closing_date: string | null; collected: number; distributed: number;
   members: { id: string; name: string; total: number }[];
-  contributions: { id: string; member: string; amount: number; paid_at: string }[];
+  contributions: { id: string; member: string; amount: number; paid_at: string; payment_method: string }[];
+  payouts: { id: string; member: string; amount: number; scheduled_date: string; status: string; paid_at: string | null }[];
 };
 
 export const Route = createFileRoute("/suivi/$token")({
@@ -38,7 +40,7 @@ function Suivi() {
 
   if (isLoading) return <div className="min-h-screen" />;
   if (!data) return <main className="mx-auto max-w-md p-6"><p>Ce lien de suivi n'existe pas.</p></main>;
-  const total = data.contributions.reduce((s, c) => s + Number(c.amount), 0);
+   const total = Number(data.collected) - Number(data.distributed);
 
   return (
     <main className="mx-auto min-h-screen max-w-md px-5 py-6">
@@ -48,9 +50,11 @@ function Suivi() {
       </p>
       <h1 className="mt-3 font-display text-3xl font-semibold">{data.name}</h1>
       <p className="text-muted-foreground">{formatMoney(Number(data.amount), data.currency)} par membre · {data.frequency}</p>
+      {data.closing_date && <p className="mt-1 text-sm text-muted-foreground">Clôture : {new Date(`${data.closing_date}T12:00:00`).toLocaleDateString("fr-FR")}</p>}
       <section className="mt-5 rounded-2xl bg-primary p-5 text-primary-foreground">
-        <p className="text-sm opacity-80">Caisse totale</p>
+        <p className="text-sm opacity-80">Solde disponible</p>
         <p className="font-display text-4xl font-semibold">{formatMoney(total, data.currency)}</p>
+        <p className="mt-2 text-sm opacity-80">Collecté : {formatMoney(Number(data.collected), data.currency)} · Remis : {formatMoney(Number(data.distributed), data.currency)}</p>
       </section>
       <h2 className="mt-6 font-display text-xl font-semibold">Par membre</h2>
       <ul className="mt-3 divide-y rounded-xl border bg-card">
@@ -58,6 +62,9 @@ function Suivi() {
           <li key={m.id} className="flex justify-between px-4 py-3"><span className="truncate">{m.name}</span><b className="shrink-0 text-primary">{formatMoney(Number(m.total), data.currency)}</b></li>
         ))}
       </ul>
+      <h2 className="mt-6 font-display text-xl font-semibold">Calendrier des bénéficiaires</h2>
+      <ul className="mt-3 divide-y border-y">{data.payouts.map((p) => <li key={p.id} className="py-3"><div className="flex justify-between gap-3"><b className="min-w-0 break-words">{p.member}</b><span className="shrink-0 text-sm font-semibold text-primary">{formatMoney(Number(p.amount), data.currency)}</span></div><p className="mt-1 text-sm text-muted-foreground">Prévu le {new Date(`${p.scheduled_date}T12:00:00`).toLocaleDateString("fr-FR")} · {p.status === "paid" ? `Remis${p.paid_at ? ` le ${new Date(p.paid_at).toLocaleDateString("fr-FR")}` : ""}` : "À recevoir"}</p></li>)}</ul>
+      {data.payouts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Aucune remise planifiée.</p>}
       <h2 className="mt-6 font-display text-xl font-semibold">Dernières cotisations</h2>
       <ul className="mt-3 space-y-2">
         {data.contributions.map((c) => (

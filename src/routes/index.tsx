@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/messages";
+import { financeTotals } from "@/lib/finance";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -65,13 +66,14 @@ function Dashboard() {
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [frequency, setFrequency] = useState("mensuelle");
+  const [closingDate, setClosingDate] = useState("");
 
   const { data: tontines = [] } = useQuery({
     queryKey: ["tontines"],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("tontines")
-        .select("id, name, amount, currency, frequency, members(count), contributions(amount)")
+        .select("id, name, amount, currency, frequency, closing_date, members(count), contributions(amount), payouts(amount,status)")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -80,12 +82,12 @@ function Dashboard() {
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("tontines").insert({ name, amount: Number(amount) || 0, frequency });
+      const { error } = await supabase.from("tontines").insert({ name, amount: Number(amount) || 0, frequency, closing_date: closingDate || null });
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tontines"] });
-      setOpen(false); setName(""); setAmount("");
+      setOpen(false); setName(""); setAmount(""); setClosingDate("");
       toast.success("Tontine créée");
     },
     onError: () => toast.error("Impossible de créer la tontine"),
@@ -101,7 +103,7 @@ function Dashboard() {
 
       <div className="mt-6 space-y-3">
         {tontines.map((t) => {
-          const total = (t.contributions ?? []).reduce((s, c) => s + Number(c.amount), 0);
+          const total = financeTotals(t.contributions ?? [], t.payouts ?? []).balance;
           const count = t.members?.[0]?.count ?? 0;
           return (
             <Link key={t.id} to="/tontine/$id" params={{ id: t.id }}
@@ -110,6 +112,7 @@ function Dashboard() {
                 <p className="truncate font-semibold">{t.name}</p>
                 <p className="text-sm text-muted-foreground"><Users className="mr-1 inline size-3.5" />{count} membres · {formatMoney(Number(t.amount), t.currency)} / {t.frequency}</p>
                 <p className="mt-1 font-display text-lg text-primary">{formatMoney(total, t.currency)}</p>
+                {t.closing_date && <p className="mt-1 text-xs text-muted-foreground">Clôture : {new Date(`${t.closing_date}T12:00:00`).toLocaleDateString("fr-FR")}</p>}
               </div>
               <ChevronRight className="text-muted-foreground" />
             </Link>
@@ -129,6 +132,7 @@ function Dashboard() {
               <option value="hebdomadaire">Hebdomadaire</option><option value="mensuelle">Mensuelle</option><option value="quotidienne">Quotidienne</option>
             </select>
           </div>
+          <div className="space-y-1.5"><Label htmlFor="tclosing">Date de clôture (facultatif)</Label><Input id="tclosing" type="date" value={closingDate} onChange={(e) => setClosingDate(e.target.value)} /></div>
           <div className="flex gap-2"><Button type="button" variant="outline" className="flex-1" onClick={() => setOpen(false)}>Annuler</Button><Button className="flex-1" disabled={create.isPending}>Créer</Button></div>
         </form>
       ) : (
