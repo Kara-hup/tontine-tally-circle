@@ -1,6 +1,6 @@
 # Gestion de tontine
-- [ ] Modes et dates des cotisations, date de clôture.
-- [ ] Noms des six responsables et invitations pour leurs accès individuels (demande : les deux).
-- [ ] Calendrier des bénéficiaires et remises enregistrées.
-- [ ] Journal d’audit protégé et export.
-- [ ] Vérification du parcours connecté et du suivi public.
+- [x] Modes et dates des cotisations, date de clôture.
+- [x] Noms des six responsables et invitations pour leurs accès individuels (demande : les deux).
+- [x] Calendrier des bénéficiaires et remises enregistrées.
+- [x] Journal d’audit protégé et export.
+- [x] Vérification du parcours connecté, du suivi public, du commissaire en lecture seule et du trésorier invité ; données temporaires retirées.

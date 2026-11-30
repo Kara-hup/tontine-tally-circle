@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Plus, LogOut, Users, ChevronRight, NotebookPen, Radio, MessageCircle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,6 +27,14 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { user, loading } = useAuth();
+  useEffect(() => {
+    if (!user) return;
+    const destination = sessionStorage.getItem("cotiz-invitation");
+    if (destination && /^\/invitation\/[0-9a-f-]{36}$/i.test(destination)) {
+      sessionStorage.removeItem("cotiz-invitation");
+      window.location.assign(destination);
+    }
+  }, [user]);
   if (loading) return <div className="min-h-screen" />;
   return user ? <Dashboard /> : <Landing />;
 }
