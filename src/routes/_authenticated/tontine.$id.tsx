@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { contributionMessage, formatMoney, smsLink, whatsappLink } from "@/lib/messages";
 import { canManageFinance, financeTotals, paymentMethods } from "@/lib/finance";
 
-export const Route = createFileRoute("/tontine/$id")({
+export const Route = createFileRoute("/_authenticated/tontine/$id")({
   head: () => ({
     meta: [
       { title: "Ma tontine — Cotiz" },

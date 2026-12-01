@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { canManageFinance, downloadCsv, financeTotals, officerFields, paymentMethods } from "@/lib/finance";
 import { formatMoney } from "@/lib/messages";
 
-export const Route = createFileRoute("/gestion/$id")({
+export const Route = createFileRoute("/_authenticated/gestion/$id")({
   head: () => ({ meta: [
     { title: "Gestion et audit de la tontine — Cotiz" },
     { name: "description", content: "Planifiez les remises, gérez les responsables et vérifiez les comptes de votre tontine." },

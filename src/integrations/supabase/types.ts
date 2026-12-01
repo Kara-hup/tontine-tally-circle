@@ -14,6 +14,48 @@ export type Database = {
   }
   public: {
     Tables: {
+      associations: {
+        Row: {
+          created_at: string
+          id: string
+          join_token: string
+          name: string
+          owner_id: string
+          pilot_closed_at: string | null
+          pilot_closure_note: string
+          pilot_registered_at: string
+          pilot_started_at: string | null
+          pilot_status: string
+          public_tracking_enabled: boolean
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          join_token?: string
+          name: string
+          owner_id?: string
+          pilot_closed_at?: string | null
+          pilot_closure_note?: string
+          pilot_registered_at?: string
+          pilot_started_at?: string | null
+          pilot_status?: string
+          public_tracking_enabled?: boolean
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          join_token?: string
+          name?: string
+          owner_id?: string
+          pilot_closed_at?: string | null
+          pilot_closure_note?: string
+          pilot_registered_at?: string
+          pilot_started_at?: string | null
+          pilot_status?: string
+          public_tracking_enabled?: boolean
+        }
+        Relationships: []
+      }
       audit_entries: {
         Row: {
           action: string
@@ -107,34 +149,125 @@ export type Database = {
           },
         ]
       }
+      improvements: {
+        Row: {
+          created_at: string
+          details: string
+          id: string
+          published_at: string
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          details?: string
+          id?: string
+          published_at?: string
+          title: string
+        }
+        Update: {
+          created_at?: string
+          details?: string
+          id?: string
+          published_at?: string
+          title?: string
+        }
+        Relationships: []
+      }
       members: {
         Row: {
+          association_id: string | null
           created_at: string
           id: string
           name: string
           owner_id: string
           phone: string
           tontine_id: string
+          user_id: string | null
         }
         Insert: {
+          association_id?: string | null
           created_at?: string
           id?: string
           name: string
           owner_id?: string
           phone?: string
           tontine_id: string
+          user_id?: string | null
         }
         Update: {
+          association_id?: string | null
           created_at?: string
           id?: string
           name?: string
           owner_id?: string
           phone?: string
           tontine_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
+            foreignKeyName: "members_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "members_tontine_id_fkey"
+            columns: ["tontine_id"]
+            isOneToOne: false
+            referencedRelation: "tontines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      membership_requests: {
+        Row: {
+          association_id: string
+          created_at: string
+          decision_at: string | null
+          decision_by: string | null
+          display_name: string
+          id: string
+          phone: string
+          status: string
+          tontine_id: string
+          user_id: string
+        }
+        Insert: {
+          association_id: string
+          created_at?: string
+          decision_at?: string | null
+          decision_by?: string | null
+          display_name: string
+          id?: string
+          phone?: string
+          status?: string
+          tontine_id: string
+          user_id: string
+        }
+        Update: {
+          association_id?: string
+          created_at?: string
+          decision_at?: string | null
+          decision_by?: string | null
+          display_name?: string
+          id?: string
+          phone?: string
+          status?: string
+          tontine_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "membership_requests_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "membership_requests_tontine_id_fkey"
             columns: ["tontine_id"]
             isOneToOne: false
             referencedRelation: "tontines"
@@ -240,9 +373,145 @@ export type Database = {
           },
         ]
       }
+      pilot_admin_events: {
+        Row: {
+          action: string
+          admin_id: string
+          association_id: string | null
+          created_at: string
+          details: Json | null
+          id: string
+        }
+        Insert: {
+          action: string
+          admin_id: string
+          association_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+        }
+        Update: {
+          action?: string
+          admin_id?: string
+          association_id?: string | null
+          created_at?: string
+          details?: Json | null
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pilot_admin_events_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pilot_feedback: {
+        Row: {
+          admin_response: string
+          association_id: string
+          author_id: string
+          category: string
+          created_at: string
+          id: string
+          message: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          admin_response?: string
+          association_id: string
+          author_id: string
+          category: string
+          created_at?: string
+          id?: string
+          message: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          admin_response?: string
+          association_id?: string
+          author_id?: string
+          category?: string
+          created_at?: string
+          id?: string
+          message?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pilot_feedback_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      platform_admins: {
+        Row: {
+          created_at: string
+          id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      satisfaction_ratings: {
+        Row: {
+          association_id: string
+          author_id: string
+          comment: string
+          created_at: string
+          id: string
+          rating: number
+          updated_at: string
+        }
+        Insert: {
+          association_id: string
+          author_id: string
+          comment?: string
+          created_at?: string
+          id?: string
+          rating: number
+          updated_at?: string
+        }
+        Update: {
+          association_id?: string
+          author_id?: string
+          comment?: string
+          created_at?: string
+          id?: string
+          rating?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "satisfaction_ratings_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tontines: {
         Row: {
           amount: number
+          association_id: string | null
           auditor: string
           closing_date: string | null
           created_at: string
@@ -260,6 +529,7 @@ export type Database = {
         }
         Insert: {
           amount?: number
+          association_id?: string | null
           auditor?: string
           closing_date?: string | null
           created_at?: string
@@ -277,6 +547,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          association_id?: string | null
           auditor?: string
           closing_date?: string | null
           created_at?: string
@@ -292,7 +563,15 @@ export type Database = {
           share_token?: string
           treasurer?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "tontines_association_id_fkey"
+            columns: ["association_id"]
+            isOneToOne: false
+            referencedRelation: "associations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -337,12 +616,53 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_update_association_pilot: {
+        Args: {
+          _association_id: string
+          _closure_note?: string
+          _pilot_started_at: string
+          _pilot_status: string
+        }
+        Returns: undefined
+      }
+      admin_update_feedback: {
+        Args: { _feedback_id: string; _response?: string; _status: string }
+        Returns: undefined
+      }
+      decide_membership_request: {
+        Args: { _approve: boolean; _request_id: string }
+        Returns: string
+      }
+      get_association_join_info: { Args: { _token: string }; Returns: Json }
+      get_pilot_admin_stats: { Args: never; Returns: Json }
       get_public_tontine: { Args: { _token: string }; Returns: Json }
+      has_association_access: {
+        Args: { _association_id: string; _write?: boolean }
+        Returns: boolean
+      }
       has_tontine_access: {
         Args: { _tontine_id: string; _write?: boolean }
         Returns: boolean
       }
+      is_platform_admin: { Args: { _user_id?: string }; Returns: boolean }
       redeem_officer_invitation: { Args: { _token: string }; Returns: string }
+      request_association_membership: {
+        Args: {
+          _display_name: string
+          _phone?: string
+          _token: string
+          _tontine_id: string
+        }
+        Returns: string
+      }
+      rotate_association_join_token: {
+        Args: { _association_id: string }
+        Returns: string
+      }
+      set_association_tracking: {
+        Args: { _association_id: string; _enabled: boolean }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

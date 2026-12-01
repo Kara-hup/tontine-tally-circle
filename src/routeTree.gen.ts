@@ -10,15 +10,21 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
-import { Route as GestionIdRouteImport } from './routes/gestion.$id'
+import { Route as AdhesionTokenRouteImport } from './routes/adhesion.$token'
 import { Route as InvitationTokenRouteImport } from './routes/invitation.$token'
 import { Route as SuiviTokenRouteImport } from './routes/suivi.$token'
-import { Route as TontineIdRouteImport } from './routes/tontine.$id'
+import { Route as AuthenticatedGestionIdRouteImport } from './routes/_authenticated/gestion.$id'
+import { Route as AuthenticatedTontineIdRouteImport } from './routes/_authenticated/tontine.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthRoute = AuthRouteImport.update({
@@ -26,9 +32,9 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const GestionIdRoute = GestionIdRouteImport.update({
-  id: '/gestion/$id',
-  path: '/gestion/$id',
+const AdhesionTokenRoute = AdhesionTokenRouteImport.update({
+  id: '/adhesion/$token',
+  path: '/adhesion/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvitationTokenRoute = InvitationTokenRouteImport.update({
@@ -41,71 +47,84 @@ const SuiviTokenRoute = SuiviTokenRouteImport.update({
   path: '/suivi/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TontineIdRoute = TontineIdRouteImport.update({
+const AuthenticatedGestionIdRoute = AuthenticatedGestionIdRouteImport.update({
+  id: '/gestion/$id',
+  path: '/gestion/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedTontineIdRoute = AuthenticatedTontineIdRouteImport.update({
   id: '/tontine/$id',
   path: '/tontine/$id',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/gestion/$id': typeof GestionIdRoute
+  '/adhesion/$token': typeof AdhesionTokenRoute
   '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
-  '/tontine/$id': typeof TontineIdRoute
+  '/gestion/$id': typeof AuthenticatedGestionIdRoute
+  '/tontine/$id': typeof AuthenticatedTontineIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
-  '/gestion/$id': typeof GestionIdRoute
+  '/adhesion/$token': typeof AdhesionTokenRoute
   '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
-  '/tontine/$id': typeof TontineIdRoute
+  '/gestion/$id': typeof AuthenticatedGestionIdRoute
+  '/tontine/$id': typeof AuthenticatedTontineIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
-  '/gestion/$id': typeof GestionIdRoute
+  '/adhesion/$token': typeof AdhesionTokenRoute
   '/invitation/$token': typeof InvitationTokenRoute
   '/suivi/$token': typeof SuiviTokenRoute
-  '/tontine/$id': typeof TontineIdRoute
+  '/_authenticated/gestion/$id': typeof AuthenticatedGestionIdRoute
+  '/_authenticated/tontine/$id': typeof AuthenticatedTontineIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/auth'
-    | '/gestion/$id'
+    | '/adhesion/$token'
     | '/invitation/$token'
     | '/suivi/$token'
+    | '/gestion/$id'
     | '/tontine/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/auth'
-    | '/gestion/$id'
+    | '/adhesion/$token'
     | '/invitation/$token'
     | '/suivi/$token'
+    | '/gestion/$id'
     | '/tontine/$id'
   id:
     | '__root__'
     | '/'
+    | '/_authenticated'
     | '/auth'
-    | '/gestion/$id'
+    | '/adhesion/$token'
     | '/invitation/$token'
     | '/suivi/$token'
-    | '/tontine/$id'
+    | '/_authenticated/gestion/$id'
+    | '/_authenticated/tontine/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
-  GestionIdRoute: typeof GestionIdRoute
+  AdhesionTokenRoute: typeof AdhesionTokenRoute
   InvitationTokenRoute: typeof InvitationTokenRoute
   SuiviTokenRoute: typeof SuiviTokenRoute
-  TontineIdRoute: typeof TontineIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -117,6 +136,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth': {
       id: '/auth'
       path: '/auth'
@@ -124,11 +150,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/gestion/$id': {
-      id: '/gestion/$id'
-      path: '/gestion/$id'
-      fullPath: '/gestion/$id'
-      preLoaderRoute: typeof GestionIdRouteImport
+    '/adhesion/$token': {
+      id: '/adhesion/$token'
+      path: '/adhesion/$token'
+      fullPath: '/adhesion/$token'
+      preLoaderRoute: typeof AdhesionTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invitation/$token': {
@@ -145,23 +171,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SuiviTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tontine/$id': {
-      id: '/tontine/$id'
+    '/_authenticated/gestion/$id': {
+      id: '/_authenticated/gestion/$id'
+      path: '/gestion/$id'
+      fullPath: '/gestion/$id'
+      preLoaderRoute: typeof AuthenticatedGestionIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/tontine/$id': {
+      id: '/_authenticated/tontine/$id'
       path: '/tontine/$id'
       fullPath: '/tontine/$id'
-      preLoaderRoute: typeof TontineIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthenticatedTontineIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedGestionIdRoute: typeof AuthenticatedGestionIdRoute
+  AuthenticatedTontineIdRoute: typeof AuthenticatedTontineIdRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedGestionIdRoute: AuthenticatedGestionIdRoute,
+  AuthenticatedTontineIdRoute: AuthenticatedTontineIdRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
-  GestionIdRoute: GestionIdRoute,
+  AdhesionTokenRoute: AdhesionTokenRoute,
   InvitationTokenRoute: InvitationTokenRoute,
   SuiviTokenRoute: SuiviTokenRoute,
-  TontineIdRoute: TontineIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

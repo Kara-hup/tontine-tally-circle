@@ -8,4 +8,9 @@
 # Préparation du pilote de 90 jours
 - [x] Analyse de l’architecture et des accès, sans modification de l’application.
 - [x] Synthèse du scan de sécurité approfondi : aucun problème applicatif supplémentaire ; contrôles base et dépendances complets mais non actualisés.
-- [ ] Attribution future de l’administrateur général au compte indiqué — adresse e-mail reçue, en attente de la validation du plan.
+- [ ] Créer les associations et rattacher toutes les données existantes sans suppression.
+- [ ] Ajouter les demandes d’adhésion validées et l’accès personnel des membres.
+- [ ] Attribuer l’administrateur général au compte indiqué et créer le tableau de bord `/admin`.
+- [ ] Ajouter suivi des 90 jours, retours, satisfaction, améliorations et exports.
+- [ ] Renforcer suivi public, authentification, sauvegarde et procédure de clôture.
+- [ ] Tester l’isolation entre associations et les parcours existants, puis relancer les scans.
