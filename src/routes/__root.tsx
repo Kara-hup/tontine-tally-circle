@@ -83,10 +83,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Cotiz — La tontine sans cahier" },
+      { title: "Tontine Connect — Les tontines sans cahier" },
       { name: "description", content: "Cotisations de tontine notées sur le téléphone, avec suivi en direct." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Cotiz — La tontine sans cahier" },
+      { property: "og:title", content: "Tontine Connect — Les tontines sans cahier" },
       { property: "og:description", content: "Cotisations de tontine notées sur le téléphone, avec suivi en direct." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

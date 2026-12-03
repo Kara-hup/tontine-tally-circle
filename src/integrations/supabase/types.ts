@@ -28,6 +28,7 @@ export type Database = {
           pilot_status: string
           public_tracking_enabled: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -69,6 +70,7 @@ export type Database = {
           owner_id: string
           tontine_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -108,6 +110,7 @@ export type Database = {
           reference: string
           tontine_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -157,6 +160,7 @@ export type Database = {
           published_at: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           details?: string
@@ -184,6 +188,7 @@ export type Database = {
           tontine_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           association_id?: string | null
           created_at?: string
@@ -234,6 +239,7 @@ export type Database = {
           tontine_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           association_id: string
           created_at?: string
@@ -286,6 +292,7 @@ export type Database = {
           token: string
           tontine_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string
@@ -330,6 +337,7 @@ export type Database = {
           status: string
           tontine_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           created_at?: string
@@ -382,6 +390,7 @@ export type Database = {
           details: Json | null
           id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           admin_id: string
@@ -420,6 +429,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           admin_response?: string
           association_id: string
@@ -458,6 +468,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -480,6 +491,7 @@ export type Database = {
           rating: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           association_id: string
           author_id: string
@@ -527,6 +539,7 @@ export type Database = {
           share_token: string
           treasurer: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           association_id?: string | null
@@ -583,6 +596,7 @@ export type Database = {
           tontine_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           display_name?: string
@@ -620,8 +634,8 @@ export type Database = {
         Args: {
           _association_id: string
           _closure_note?: string
-          _pilot_started_at: string
-          _pilot_status: string
+          _pilot_started_at?: string
+          _pilot_status?: string
         }
         Returns: undefined
       }
@@ -629,12 +643,13 @@ export type Database = {
         Args: { _feedback_id: string; _response?: string; _status: string }
         Returns: undefined
       }
+      can_decide_membership: { Args: { _group_id: string }; Returns: boolean }
       decide_membership_request: {
         Args: { _approve: boolean; _request_id: string }
         Returns: string
       }
       get_association_join_info: { Args: { _token: string }; Returns: Json }
-      get_pilot_admin_stats: { Args: never; Returns: Json }
+      get_pilot_admin_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       get_public_tontine: { Args: { _token: string }; Returns: Json }
       has_association_access: {
         Args: { _association_id: string; _write?: boolean }
@@ -642,6 +657,11 @@ export type Database = {
       }
       has_tontine_access: {
         Args: { _tontine_id: string; _write?: boolean }
+        Returns: boolean
+      }
+      is_association_manager: { Args: { _id: string }; Returns: boolean }
+      is_pilot_participant: {
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       is_platform_admin: { Args: { _user_id?: string }; Returns: boolean }
@@ -659,6 +679,7 @@ export type Database = {
         Args: { _association_id: string }
         Returns: string
       }
+      rotate_tontine_share_token: { Args: { _id: string }; Returns: string }
       set_association_tracking: {
         Args: { _association_id: string; _enabled: boolean }
         Returns: undefined

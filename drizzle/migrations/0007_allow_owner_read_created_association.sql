@@ -1,0 +1,1 @@
+ALTER POLICY "association participants read" ON public.associations USING (owner_id=(select auth.uid()) OR public.has_association_access(id,false));

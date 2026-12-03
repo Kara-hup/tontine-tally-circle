@@ -9,14 +9,14 @@ import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { canManageFinance, downloadCsv, financeTotals, officerFields, paymentMethods } from "@/lib/finance";
+import { downloadCsv, financeTotals, officerFields, paymentMethods } from "@/lib/finance";
 import { formatMoney } from "@/lib/messages";
 
 export const Route = createFileRoute("/_authenticated/gestion/$id")({
   head: () => ({ meta: [
-    { title: "Gestion et audit de la tontine — Cotiz" },
+    { title: "Gestion et audit de la tontine — Tontine Connect" },
     { name: "description", content: "Planifiez les remises, gérez les responsables et vérifiez les comptes de votre tontine." },
-    { property: "og:title", content: "Gestion et audit de la tontine — Cotiz" },
+    { property: "og:title", content: "Gestion et audit de la tontine — Tontine Connect" },
     { property: "og:description", content: "Calendrier des bénéficiaires, responsables et journal financier." },
     { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }, { name: "robots", content: "noindex" },
   ] }),
@@ -34,17 +34,18 @@ function Management() {
   const query = useQuery({
     queryKey: ["gestion", id], enabled: !!user,
     queryFn: async () => {
-      const [t, m, c, p, r, i] = await Promise.all([
+      const [t, m, c, p, r, i, w] = await Promise.all([
         supabase.from("tontines").select("*").eq("id", id).maybeSingle(),
         supabase.from("members").select("id,name").eq("tontine_id", id).order("name"),
         supabase.from("contributions").select("id,member_id,amount,paid_at,payment_method,reference").eq("tontine_id", id).order("paid_at"),
         supabase.from("payouts").select("*").eq("tontine_id", id).order("scheduled_date"),
         supabase.from("user_roles").select("*").eq("tontine_id", id),
         supabase.from("officer_invitations").select("*").eq("tontine_id", id),
+        supabase.rpc("has_tontine_access", { _tontine_id: id, _write: true }),
       ]);
       const error = t.error ?? m.error ?? c.error ?? p.error ?? r.error ?? i.error;
       if (error) throw error;
-      return { tontine: t.data, members: m.data ?? [], contributions: c.data ?? [], payouts: p.data ?? [], roles: r.data ?? [], invitations: i.data ?? [] };
+      return { tontine: t.data, members: m.data ?? [], contributions: c.data ?? [], payouts: p.data ?? [], roles: r.data ?? [], invitations: i.data ?? [], writable: w.data ?? false };
     },
   });
   function refresh() {
@@ -60,7 +61,7 @@ function Management() {
   if (!data?.tontine) return <main className="p-6">Tontine introuvable.<Link to="/" className="ml-2 underline">Retour</Link></main>;
   const t = data.tontine;
   const isOwner = t.owner_id === user.id;
-  const writable = canManageFinance(isOwner, data.roles.filter((r) => r.user_id === user.id).map((r) => r.role));
+  const writable = data.writable;
   const totals = financeTotals(data.contributions, data.payouts);
   return <main className="mx-auto min-h-screen max-w-xl px-5 py-6 pb-16">
     <Link to="/tontine/$id" params={{ id }} className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4" /> Cotisations</Link>
@@ -85,12 +86,14 @@ function Management() {
 function Officers({ tontine: t, isOwner, refresh }: { tontine: Tables<"tontines">; isOwner: boolean; refresh: () => void }) {
   const [values, setValues] = useState<TablesUpdate<"tontines">>(Object.fromEntries(officerFields.map((f) => [f.key, t[f.key]])));
   const [closing, setClosing] = useState(t.closing_date ?? "");
+  const rotateLink = useMutation({ mutationFn: async () => { const { error } = await supabase.rpc("rotate_tontine_share_token", { _id: t.id }); if (error) throw error; }, onSuccess: () => { refresh(); toast.success("Ancien lien de suivi invalidé"); }, onError: () => toast.error("Renouvellement impossible") });
   const save = useMutation({ mutationFn: async () => {
     const { error } = await supabase.from("tontines").update({ ...values, closing_date: closing || null }).eq("id", t.id).select("id").single();
     if (error) throw error;
   }, onSuccess: () => { refresh(); toast.success("Bureau et clôture enregistrés"); }, onError: () => toast.error("Enregistrement impossible") });
   return <section className="mt-6">
     <h2 className="font-display text-xl font-semibold">Bureau et clôture</h2>
+    {isOwner && <Button variant="outline" className="mt-3" disabled={rotateLink.isPending} onClick={() => { if (confirm("Invalider le lien de suivi public actuel ?")) rotateLink.mutate(); }}>Renouveler le lien de suivi public</Button>}
     <form className="mt-4 space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
       <div className="space-y-1.5"><Label htmlFor="closing">Date de clôture de la tontine</Label><Input id="closing" type="date" value={closing} disabled={!isOwner} onChange={(e) => setClosing(e.target.value)} /></div>
       {officerFields.map((f) => <div key={f.key} className="space-y-1.5"><Label htmlFor={f.key}>{f.label}</Label><Input id={f.key} value={String(values[f.key] ?? "")} disabled={!isOwner} onChange={(e) => setValues({ ...values, [f.key]: e.target.value })} /></div>)}
@@ -181,8 +184,8 @@ function Audit({ tontine: t, members, contributions, payouts, roles }: { tontine
     }
     return result;
   } });
-  const names: Record<string, string> = { tontines: "Tontine", members: "Membre", contributions: "Cotisation", payouts: "Remise", user_roles: "Accès responsable" };
-  const actions: Record<string, string> = { INSERT: "Ajout", UPDATE: "Modification", DELETE: "Suppression", BASELINE: "Situation initiale" };
+  const names: Record<string, string> = { tontines: "Tontine", members: "Membre", contributions: "Cotisation", payouts: "Remise", user_roles: "Accès responsable", membership_requests: "Adhésion" };
+  const actions: Record<string, string> = { INSERT: "Ajout", UPDATE: "Modification", DELETE: "Suppression", BASELINE: "Situation initiale", ACCEPTED: "Adhésion acceptée", REFUSED: "Adhésion refusée" };
   const actor = (id: string | null) => id === t.owner_id ? "Créateur" : roles.find((r) => r.user_id === id)?.display_name || (id ? `Compte ${id.slice(0, 8)}` : "Reprise initiale");
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? id;
   function exportLedger() {

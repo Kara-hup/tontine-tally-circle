@@ -76,14 +76,14 @@ function AuthPage() {
     <p className="font-display text-2xl font-semibold text-primary">Tontine Connect</p><h1 className="mt-4 font-display text-3xl font-semibold">{title}</h1>
     <form onSubmit={submit} className="mt-6 space-y-4">
       {mode !== "update" && <div className="space-y-1.5"><Label htmlFor="em">Email</Label><Input id="em" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>}
-      {mode !== "reset" && <div className="space-y-1.5"><Label htmlFor="pw">{mode === "update" ? "Nouveau mot de passe" : "Mot de passe"}</Label><Input id="pw" type="password" minLength={12} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required /><p className="text-xs text-muted-foreground">Au moins 12 caractères.</p></div>}
+      {mode !== "reset" && <div className="space-y-1.5"><Label htmlFor="pw">{mode === "update" ? "Nouveau mot de passe" : "Mot de passe"}</Label><Input id="pw" type="password" minLength={mode === "in" ? 1 : 12} autoComplete={mode === "in" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} required />{mode !== "in" && <p className="text-xs text-muted-foreground">Au moins 12 caractères.</p>}</div>}
       <Button size="lg" className="w-full" disabled={busy}>{mode === "in" ? "Se connecter" : mode === "up" ? "Créer mon compte" : mode === "reset" ? "Envoyer le lien" : "Enregistrer le mot de passe"}</Button>
     </form>
     {(mode === "in" || mode === "up") && <>
-      <Button type="button" variant="outline" size="lg" className="mt-3 w-full border-[#747775] bg-[#FFFFFF] text-[#1F1F1F]" onClick={google}>Continuer avec Google</Button>
-      <button type="button" className="mt-6 text-sm text-muted-foreground underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Pas de compte ? Créer un compte" : "Déjà un compte ? Se connecter"}</button>
-      {mode === "in" && <button type="button" className="mt-3 text-sm text-muted-foreground underline" onClick={() => setMode("reset")}>Mot de passe oublié ?</button>}
+      <Button type="button" variant="outline" size="lg" className="mt-3 w-full" onClick={google}>Continuer avec Google</Button>
+      <Button type="button" variant="link" className="mt-6 text-sm text-muted-foreground" onClick={() => setMode(mode === "in" ? "up" : "in")}>{mode === "in" ? "Pas de compte ? Créer un compte" : "Déjà un compte ? Se connecter"}</Button>
+      {mode === "in" && <Button type="button" variant="link" className="mt-3 text-sm text-muted-foreground" onClick={() => setMode("reset")}>Mot de passe oublié ?</Button>}
     </>}
-    {(mode === "reset" || mode === "update") && <button type="button" className="mt-6 text-sm text-muted-foreground underline" onClick={() => setMode("in")}>Retour à la connexion</button>}
+    {(mode === "reset" || mode === "update") && <Button type="button" variant="link" className="mt-6 text-sm text-muted-foreground" onClick={() => setMode("in")}>Retour à la connexion</Button>}
   </main>;
 }

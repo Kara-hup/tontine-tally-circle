@@ -1,0 +1,65 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { ArrowLeft, Plus, ChevronRight, Check, X, Copy, RefreshCw, Star } from 'lucide-react';
+import { toast } from 'sonner';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/use-auth';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Improvements } from '@/components/pilot/improvements';
+import { formatMoney } from '@/lib/messages';
+import { formatPilotDate, pilotDaysRemaining, pilotClosureDue, pilotEndDate, pilotStatusLabels, type PilotStatus } from '@/lib/pilot';
+
+export const Route = createFileRoute('/_authenticated/association/$id')({
+ head: () => ({ meta: [ {title:'Mon association — Tontine Connect'}, {name:'description',content:'Groupes indépendants, adhésions et bilan du pilote.'}, {property:'og:title',content:'Mon association — Tontine Connect'}, {property:'og:description',content:'Gérez les groupes et les adhésions de votre association.'}, {property:'og:type',content:'website'}, {name:'twitter:card',content:'summary'}, {name:'robots',content:'noindex'} ] }), component: AssociationPage,
+});
+function AssociationPage() {
+ const {id} = Route.useParams(); const {user}=useAuth(); const qc=useQueryClient();
+ const [open,setOpen]=useState(false); const [name,setName]=useState(''); const [amount,setAmount]=useState(''); const [frequency,setFrequency]=useState('mensuelle'); const [closing,setClosing]=useState('');
+ const [trackingValue,setTrackingValue]=useState<boolean|null>(null);
+ const [message,setMessage]=useState(''); const [category,setCategory]=useState('probleme'); const [rating,setRating]=useState(0); const [comment,setComment]=useState('');
+ const query=useQuery({queryKey:['association',id],queryFn:async()=>{
+  const [a,g,r,f,s,u]=await Promise.all([
+   supabase.from('associations').select('*').eq('id',id).maybeSingle(),
+   supabase.from('tontines').select('id,name,amount,currency,frequency,owner_id').eq('association_id',id).order('created_at'),
+   supabase.from('membership_requests').select('*').eq('association_id',id).order('created_at',{ascending:false}),
+   supabase.from('pilot_feedback').select('*').eq('association_id',id).order('created_at',{ascending:false}),
+   supabase.from('satisfaction_ratings').select('*').eq('association_id',id),
+   supabase.from('user_roles').select('tontine_id,role,user_id'),
+  ]); const error=a.error??g.error??r.error??f.error??s.error??u.error; if(error)throw error;
+  return {association:a.data,groups:g.data??[],requests:r.data??[],feedback:f.data??[],ratings:s.data??[],roles:u.data??[]};
+ }});
+ function refresh(){qc.invalidateQueries({queryKey:['association',id]});qc.invalidateQueries({queryKey:['associations']});qc.invalidateQueries({queryKey:['tontines']});qc.invalidateQueries({queryKey:['pilot-admin']});}
+ const create=useMutation({mutationFn:async()=>{const {error}=await supabase.from('tontines').insert({association_id:id,name:name.trim(),amount:Number(amount)||0,frequency,closing_date:closing||null});if(error)throw error;},onSuccess:()=>{refresh();setOpen(false);setName('');setAmount('');toast.success('Groupe créé');},onError:()=>toast.error('Création impossible')});
+ const decision=useMutation({mutationFn:async({requestId,approve}:{requestId:string;approve:boolean})=>{const {error}=await supabase.rpc('decide_membership_request',{_request_id:requestId,_approve:approve});if(error)throw error;},onSuccess:()=>{refresh();toast.success('Décision enregistrée');},onError:()=>toast.error('Impossible de traiter la demande')});
+ const tracking=useMutation({mutationFn:async(enabled:boolean)=>{const {error}=await supabase.rpc('set_association_tracking',{_association_id:id,_enabled:enabled});if(error)throw error;},onSuccess:async()=>{await qc.invalidateQueries({queryKey:['association',id]});setTrackingValue(null);},onError:()=>{setTrackingValue(null);toast.error('Modification impossible');}});
+ const rotate=useMutation({mutationFn:async()=>{const {error}=await supabase.rpc('rotate_association_join_token',{_association_id:id});if(error)throw error;},onSuccess:()=>{refresh();toast.success('Ancien lien invalidé');},onError:()=>toast.error('Renouvellement impossible')});
+ const feedback=useMutation({mutationFn:async()=>{if(!user)throw Error('Connexion requise');const {error}=await supabase.from('pilot_feedback').insert({association_id:id,author_id:user.id,category,message:message.trim()});if(error)throw error;},onSuccess:()=>{setMessage('');refresh();toast.success('Retour envoyé');},onError:()=>toast.error('Envoi impossible')});
+ const rate=useMutation({mutationFn:async()=>{if(!user)throw Error('Connexion requise');const existing=query.data?.ratings.find(r=>r.author_id===user.id);const result=existing?await supabase.from('satisfaction_ratings').update({rating,comment,updated_at:new Date().toISOString()}).eq('id',existing.id):await supabase.from('satisfaction_ratings').insert({association_id:id,author_id:user.id,rating,comment});if(result.error)throw result.error;},onSuccess:()=>{refresh();toast.success('Votre avis est enregistré');},onError:()=>toast.error('Enregistrement impossible')});
+ if(query.isPending)return <main className="p-6">Chargement…</main>; if(query.isError)return <main className="p-6"><p>Impossible de charger l’association.</p><Button onClick={()=>query.refetch()}>Réessayer</Button></main>;
+ const data=query.data;const a=data?.association;if(!a)return <main className="p-6">Association inaccessible.</main>;
+ const owner=a.owner_id===user?.id; const status=a.pilot_status as PilotStatus;
+ const canDecide=(_groupId:string)=>canCreate;
+ const canCreate=owner||data.roles.some(r=>r.user_id===user?.id&&data.groups.some(g=>g.id===r.tontine_id)&&['responsible','deputy_responsible'].includes(r.role));
+ const myRating=data.ratings.find(r=>r.author_id===user?.id);
+ return <main className="mx-auto min-h-screen max-w-2xl px-5 py-6 pb-16">
+  <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted-foreground"><ArrowLeft className="size-4"/>Mes associations</Link>
+  <h1 className="mt-4 break-words font-display text-3xl font-semibold">{a.name}</h1>
+  <section className="mt-5 border-y py-4"><h2 className="font-semibold">Pilote · {pilotStatusLabels[status]}</h2><p className="mt-1 text-sm text-muted-foreground">Inscription : {formatPilotDate(a.pilot_registered_at)}{a.pilot_started_at&&<> · Début : {formatPilotDate(a.pilot_started_at)} · Échéance : {formatPilotDate(pilotEndDate(a.pilot_started_at))}</>}</p>
+   {a.pilot_started_at&&status!=='termine'&&<p className="mt-2 font-medium text-primary">{pilotClosureDue(a.pilot_started_at,status)?'90 jours atteints · clôture à confirmer':`${pilotDaysRemaining(a.pilot_started_at)} jours restants`}</p>}
+   {a.pilot_started_at&&status==='actif'&&pilotDaysRemaining(a.pilot_started_at)<=14&&<p className="mt-2 text-sm">Préparez votre bilan et les exports avec votre responsable. Les comptes resteront accessibles.</p>}
+   {status==='termine'&&<p className="mt-2 text-sm text-primary">Clôturé le {formatPilotDate(a.pilot_closed_at)}. Données et comptes conservés. {a.pilot_closure_note}</p>}
+  </section>
+  <section className="mt-6"><div className="flex items-center justify-between"><h2 className="font-display text-xl font-semibold">Groupes</h2>{canCreate&&<Button size="sm" onClick={()=>setOpen(!open)}><Plus/>Nouveau groupe</Button>}</div>
+   <ul className="mt-3 divide-y border-y">{data.groups.map(g=><li key={g.id}><Link to="/tontine/$id" params={{id:g.id}} className="flex items-center justify-between gap-3 py-4"><div className="min-w-0"><b className="block truncate">{g.name}</b><p className="text-sm text-muted-foreground">{formatMoney(g.amount,g.currency)} · {g.frequency}</p></div><ChevronRight className="shrink-0 size-5"/></Link></li>)}</ul>
+   {open&&canCreate&&<form className="mt-4 space-y-3" onSubmit={e=>{e.preventDefault();create.mutate();}}><Label htmlFor="group-name">Nom du groupe</Label><Input id="group-name" required value={name} onChange={e=>setName(e.target.value)}/><Label htmlFor="group-amount">Cotisation par membre (FCFA)</Label><Input id="group-amount" type="number" min="0" value={amount} onChange={e=>setAmount(e.target.value)}/><Label htmlFor="group-frequency">Fréquence</Label><select id="group-frequency" value={frequency} onChange={e=>setFrequency(e.target.value)} className="h-11 w-full rounded-md border bg-background px-3"><option value="mensuelle">Mensuelle</option><option value="hebdomadaire">Hebdomadaire</option><option value="quotidienne">Quotidienne</option></select><Label htmlFor="group-closing">Clôture du groupe (facultatif)</Label><Input id="group-closing" type="date" value={closing} onChange={e=>setClosing(e.target.value)}/><Button disabled={create.isPending}>Créer le groupe</Button></form>}
+  </section>
+  {owner&&<section className="mt-8 border-t pt-5"><h2 className="font-display text-xl font-semibold">Adhésion et confidentialité</h2><div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(`${window.location.origin}/adhesion/${a.join_token}`);toast.success('Lien d’adhésion copié');}catch{toast.error('Copie impossible');}}}><Copy/>Copier le lien d’adhésion</Button><Button variant="outline" aria-label="Renouveler le lien d’adhésion" disabled={rotate.isPending} onClick={()=>{if(confirm('Invalider le lien d’adhésion actuel ?'))rotate.mutate();}}><RefreshCw className="size-4"/></Button></div><label className="mt-4 flex items-center gap-3 text-sm"><input type="checkbox" checked={trackingValue??a.public_tracking_enabled} disabled={tracking.isPending} onChange={e=>{setTrackingValue(e.target.checked);tracking.mutate(e.target.checked);}}/>Autoriser les liens de suivi public</label><p className="mt-2 text-xs text-muted-foreground">Les liens publics affichent seulement un bilan agrégé, jamais les noms, téléphones ou versements individuels.</p></section>}
+  {data.requests.length>0&&<section className="mt-8"><h2 className="font-display text-xl font-semibold">Demandes d’adhésion</h2><ul className="mt-3 divide-y">{data.requests.map(r=><li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><b>{r.display_name}</b><p className="text-xs text-muted-foreground">{data.groups.find(g=>g.id===r.tontine_id)?.name} · {r.status==='pending'?'En attente':r.status==='accepted'?'Acceptée':'Refusée'} · {formatPilotDate(r.created_at)}</p></div>{r.status==='pending'&&canDecide(r.tontine_id)&&<div className="flex gap-2"><Button size="sm" disabled={decision.isPending} onClick={()=>decision.mutate({requestId:r.id,approve:true})}><Check/>Accepter</Button><Button size="sm" variant="outline" disabled={decision.isPending} onClick={()=>decision.mutate({requestId:r.id,approve:false})}><X/>Refuser</Button></div>}</li>)}</ul></section>}
+  <section className="mt-8 border-t pt-5"><h2 className="font-display text-xl font-semibold">Problèmes et suggestions</h2><form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();feedback.mutate();}}><select aria-label="Type de retour" className="h-11 w-full rounded-md border bg-background px-3" value={category} onChange={e=>setCategory(e.target.value)}><option value="probleme">Problème technique</option><option value="suggestion">Suggestion</option></select><textarea aria-label="Votre retour" required maxLength={2000} className="min-h-24 w-full rounded-md border bg-background p-3 text-sm" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ne transmettez aucun mot de passe ni détail financier."/><Button disabled={feedback.isPending}>Envoyer le retour</Button></form><ul className="mt-4 divide-y">{data.feedback.map(f=><li key={f.id} className="py-3"><p className="break-words text-sm">{f.message}</p><p className="mt-1 text-xs text-muted-foreground">{f.category==='probleme'?'Problème':'Suggestion'} · {f.status==='nouveau'?'Nouveau':f.status==='en_cours'?'En cours':'Résolu'}</p>{f.admin_response&&<p className="mt-2 text-sm text-primary">Réponse : {f.admin_response}</p>}</li>)}</ul></section>
+  <section className="mt-8 border-t pt-5"><h2 className="font-display text-xl font-semibold">Votre satisfaction</h2>{myRating&&<p className="mt-2 text-sm text-muted-foreground">Dernière note : {myRating.rating}/5</p>}<form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();rate.mutate();}}><div className="flex gap-2">{[1,2,3,4,5].map(n=><Button key={n} type="button" variant={rating>=n?'default':'outline'} size="icon" aria-label={`Note ${n} sur 5`} aria-pressed={rating===n} onClick={()=>setRating(n)}><Star className="size-5"/></Button>)}</div><Input aria-label="Commentaire de satisfaction" placeholder="Commentaire (facultatif)" value={comment} onChange={e=>setComment(e.target.value)} maxLength={1000}/><Button disabled={!rating||rate.isPending}>Enregistrer mon avis</Button></form></section>
+ <Improvements/>
+ </main>;
+}

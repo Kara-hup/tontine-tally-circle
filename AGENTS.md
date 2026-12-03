@@ -30,7 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Tontine app rules
-- Data access uses the browser Supabase client with tontine-scoped RLS: owners administer invitations, finance officers record members and money, auditors read only; why: each officer uses their own account without receiving another tontine's data.
+- Data access uses the browser Supabase client with association/group-scoped RLS: owners administer invitations, association managers manage groups, finance officers record money, auditors read only and ordinary members read their own rows; why: each account must retain tenant isolation.
 - Public tracking page /suivi/$token reads only via the get_public_tontine security-definer RPC, which never returns phone numbers; why: share links are public.
 - "Live" tracking polls every 5s with react-query refetchInterval; why: simpler than realtime for a low-traffic page.
 - Member notifications are sms:/wa.me links built in src/lib/messages.ts; why: user chose free one-tap sending over a paid SMS provider.
@@ -38,3 +38,11 @@ use the editor.
 - Planned and paid disbursements live in payouts; only paid rows reduce the balance, with database locking and ownership validation to prevent overspending.
 - Audit entries are append-only database-trigger snapshots of tontines, members, contributions and payouts; why: financial edits and deletions must remain traceable. Public tracking excludes audit snapshots and phone numbers.
 - Tontine roles are stored separately in user_roles and granted only by authenticated redemption of owner-created, single-use invitation tokens; why: descriptive officer names and client state cannot grant privileges.
+
+## Pilot architecture
+- Associations are the tenant boundary; existing tontines are groups and immutable tenant links are enforced by database triggers to prevent cross-association moves.
+- Membership acceptance is a transactional authenticated RPC restricted to association managers; linked members read only their own financial records.
+- Global administration reads aggregate statistics through a role-checked database RPC, never financial rows; role assignments stay in a separate locked table.
+- Pilot completion requires an explicit status update and closure note; elapsed days never delete data or disable accounts.
+- Public tracking is an association-controlled aggregate RPC with rotating tokens; individual financial histories require sign-in.
+- Private routes live under the managed _authenticated layout while preserving existing URLs; browser RLS remains the final authorization boundary.
